@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>洛克王国 - 精灵技能查询</title>
+<style>
+:root {
+  --bg: #0f1923;
+  --card: #1a2733;
+  --border: #2a3a4a;
+  --text: #e0e8f0;
+  --text2: #8899aa;
+  --accent: #4fc3f7;
+  --accent2: #81d4fa;
+  --hover: #253545;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; min-height: 100vh; }
+.container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+h1 { text-align: center; font-size: 24px; margin: 20px 0 30px; color: var(--accent); }
+h1 span { font-size: 14px; color: var(--text2); display: block; margin-top: 6px; font-weight: normal; }
+
+.search-box { position: relative; max-width: 500px; margin: 0 auto 30px; }
+.search-box input {
+  width: 100%; padding: 14px 20px; font-size: 16px; border: 2px solid var(--border);
+  border-radius: 12px; background: var(--card); color: var(--text); outline: none; transition: border-color .2s;
+}
+.search-box input:focus { border-color: var(--accent); }
+.search-box input::placeholder { color: var(--text2); }
+.suggestions {
+  position: absolute; top: 100%; left: 0; right: 0; background: var(--card);
+  border: 1px solid var(--border); border-radius: 8px; margin-top: 4px;
+  max-height: 320px; overflow-y: auto; z-index: 10; display: none;
+}
+.suggestions .item {
+  padding: 10px 16px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--border); font-size: 14px;
+}
+.suggestions .item:last-child { border-bottom: none; }
+.suggestions .item:hover { background: var(--hover); }
+.suggestions .item .pet-type { font-size: 12px; }
+
+.loading { text-align: center; color: var(--text2); padding: 60px 0; font-size: 16px; }
+.loading .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin-right: 10px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.pet-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 24px; margin-bottom: 24px;
+}
+.pet-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.pet-name-section h2 { font-size: 28px; margin-bottom: 6px; }
+.pet-name-section .pet-id { color: var(--text2); font-size: 13px; }
+.pet-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tag {
+  padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  display: inline-block;
+}
+.pet-desc { color: var(--text2); font-size: 14px; margin-top: 16px; line-height: 1.6; padding-top: 16px; border-top: 1px solid var(--border); }
+
+.stats-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px;
+}
+.stat-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.stat-label { color: var(--text2); min-width: 50px; }
+.stat-bar { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.stat-fill { height: 100%; border-radius: 4px; transition: width .5s; }
+.stat-val { min-width: 30px; text-align: right; font-weight: 600; font-size: 12px; }
+.stat-total { text-align: right; font-size: 14px; color: var(--accent); font-weight: 700; margin-top: 8px; }
+
+.evo-chain { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.evo-chain h3 { font-size: 14px; color: var(--text2); margin-bottom: 10px; }
+.evo-steps { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+.evo-step {
+  padding: 6px 14px; background: var(--hover); border-radius: 8px; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--border); transition: all .2s;
+}
+.evo-step:hover { border-color: var(--accent); color: var(--accent); }
+.evo-step.current { border-color: var(--accent); color: var(--accent); background: rgba(79,195,247,.1); }
+.evo-step .evo-lv { font-size: 11px; color: var(--text2); display: block; }
+.evo-arrow { color: var(--text2); margin: 0 6px; font-size: 16px; }
+
+.section-title {
+  font-size: 18px; font-weight: 700; margin-bottom: 16px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--accent); display: flex; align-items: center; gap: 8px;
+}
+.section-title .count { font-size: 13px; color: var(--text2); font-weight: normal; }
+
+.skill-table-wrap { overflow-x: auto; margin-bottom: 30px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 10px 12px; background: var(--hover); color: var(--text2);
+  font-weight: 600; white-space: nowrap; position: sticky; top: 0;
+}
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:hover td { background: var(--hover); }
+td.skill-name { font-weight: 600; white-space: nowrap; }
+.skill-link { cursor: pointer; color: var(--accent); }
+.skill-link:hover { text-decoration: underline; }
+td.skill-desc { max-width: 300px; color: var(--text2); line-height: 1.5; font-size: 12px; }
+.no-data { color: var(--text2); text-align: center; padding: 30px; font-size: 14px; }
+
+.tabs { display: flex; gap: 0; margin-bottom: 30px; border-bottom: 2px solid var(--border); }
+.tab-btn {
+  padding: 12px 24px; font-size: 15px; font-weight: 600; cursor: pointer;
+  background: none; border: none; color: var(--text2); border-bottom: 2px solid transparent;
+  margin-bottom: -2px; transition: all .2s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.type-chart { margin-top: 20px; }
+.type-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 30px;
+}
+.type-btn {
+  padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  cursor: pointer; border: 2px solid transparent; transition: all .2s;
+  text-align: center;
+}
+.type-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.type-btn.selected { border-color: #fff; transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+
+.matchup-panel {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 24px; margin-top: 20px;
+}
+.matchup-panel h2 { font-size: 22px; margin-bottom: 20px; }
+.matchup-section { margin-bottom: 20px; }
+.matchup-section h3 { font-size: 14px; color: var(--text2); margin-bottom: 10px; }
+.matchup-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.matchup-tag {
+  padding: 6px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.matchup-tag:hover { transform: translateY(-1px); }
+.matchup-empty { color: var(--text2); font-size: 13px; font-style: italic; }
+
+.full-chart-wrap { overflow-x: auto; margin-top: 20px; }
+.full-chart { border-collapse: collapse; font-size: 12px; width: auto; }
+.full-chart th, .full-chart td {
+  padding: 6px 8px; text-align: center; border: 1px solid var(--border);
+  min-width: 40px; white-space: nowrap;
+}
+.full-chart th { background: var(--hover); font-weight: 600; }
+.full-chart .adv { background: #4caf5033; color: #81c784; font-weight: 700; }
+.full-chart .dis { background: #f4433633; color: #ef9a9a; font-weight: 700; }
+.full-chart .neu { color: var(--text2); }
+.full-chart .row-header { text-align: right; font-weight: 600; position: sticky; left: 0; background: var(--card); z-index: 1; }
+
+.egg-group-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 24px;
+}
+.egg-group-btn {
+  padding: 12px 8px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  cursor: pointer; border: 2px solid var(--border); background: var(--card); color: var(--text);
+  text-align: center; transition: all .2s;
+}
+.egg-group-btn:hover { border-color: var(--accent); color: var(--accent); }
+.egg-group-btn.selected { border-color: var(--accent); color: var(--accent); background: rgba(79,195,247,.1); }
+.egg-group-btn .egg-count { font-size: 11px; color: var(--text2); display: block; margin-top: 2px; }
+
+.egg-pet-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 16px;
+}
+.egg-pet-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px; cursor: pointer; transition: all .2s;
+}
+.egg-pet-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.egg-pet-card .epn { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.egg-pet-card .epi { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+.egg-pet-card .evo-mini { font-size: 12px; color: var(--text2); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+
+.type-colors {
+  --c-grass: #4caf50; --c-fire: #f44336; --c-water: #2196f3; --c-light: #ffc107;
+  --c-dark: #9c27b0; --c-ice: #00bcd4; --c-dragon: #ff5722; --c-electric: #ffeb3b;
+  --c-poison: #8e24aa; --c-bug: #8bc34a; --c-fight: #e65100; --c-wing: #90caf9;
+  --c-cute: #f48fb1; --c-ghost: #7e57c2; --c-evil: #6a1b9a; --c-mech: #78909c;
+  --c-phantom: #ce93d8; --c-ground: #a1887f; --c-normal: #9e9e9e;
+}
+</style>
+</head>
+<body class="type-colors">
+<div class="container">
+  <h1>洛克王国 - 精灵技能查询<span>查看精灵技能与属性克制关系</span></h1>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('pet')">精灵技能</button>
+    <button class="tab-btn" onclick="switchTab('type')">属性克制</button>
+    <button class="tab-btn" onclick="switchTab('egg')">蛋组查询</button>
+  </div>
+  <div id="tabPet" class="tab-content active">
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜索精灵或技能，如：喵喵、迪莫、毒沼、裂石偷袭..." autocomplete="off">
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+    <div id="resultArea" style="display:none"></div>
+  </div>
+  <div id="tabType" class="tab-content">
+    <div class="type-chart">
+      <div id="typeGrid" class="type-grid"></div>
+      <div id="matchupResult"></div>
+      <div style="margin-top:30px">
+        <div class="section-title">完整克制关系表</div>
+        <div class="full-chart-wrap"><table class="full-chart" id="fullChart"></table></div>
+      </div>
+    </div>
+  </div>
+  <div id="tabEgg" class="tab-content">
+    <div class="egg-group-grid" id="eggGroupGrid"></div>
+    <div id="eggGroupResult"></div>
+  </div>
+  <div id="loadingArea" class="loading"><span class="spinner"></span>正在加载配置数据...</div>
+</div>
+
+<script>
+const TYPE_COLORS = {
+  1:'#9e9e9e',2:'#9e9e9e',3:'#4caf50',4:'#f44336',5:'#2196f3',6:'#ffc107',
+  7:'#a1887f',8:'#a1887f',9:'#00bcd4',10:'#ff5722',11:'#fdd835',12:'#8e24aa',
+  13:'#8bc34a',14:'#e65100',15:'#64b5f6',16:'#f48fb1',17:'#7e57c2',18:'#6a1b9a',
+  19:'#78909c',20:'#ce93d8',21:'#757575',90:'#757575'
+};
+const DAMAGE_TYPE_NAME = {1:'辅助',2:'物理',3:'魔法',4:'自适应'};
+const BLOOD_TYPE_NAME = {
+  COMMON:'普通',GRASS:'草',FIRE:'火',WATER:'水',LIGHT:'光',STONE:'地',
+  ICE:'冰',DRAGON:'龙',ELECTRIC:'电',TOXIC:'毒',INSECT:'虫',FIGHT:'武',
+  WING:'翼',MOE:'萌',GHOST:'幽',DEMON:'恶',MECHANIC:'机械',PHANTOM:'幻'
+};
+const SKILL_TYPE_NAME = {1:'',2:'被动',4:'聚能',5:'逃跑',7:'聚能',8:'聚能',9:'治愈',10:'蓄力',12:'特殊'};
+
+let petbaseData, levelSkillData, skillData, evoData, typeDict, natureData, bagItemData;
+let petbaseMap = {}, levelSkillMap = {}, skillMap = {}, evoMap = {}, typeMap = {}, stoneAcquireMap = {}, petBranchLabel = {};
+
+async function loadData() {
+  try {
+    const d = await fetch('data.json').then(r => r.json());
+    const pb = d.petbase, ls = d.levelSkills, sk = d.skills, ev = d.evolutions, td = d.typeDict, nc = d.natures;
+    petbaseData = pb; levelSkillData = ls; skillData = sk; evoData = ev; typeDict = td; natureData = nc;
+
+    pb.forEach(p => petbaseMap[p.id] = p);
+    ls.forEach(l => levelSkillMap[l.id] = l);
+    sk.forEach(s => skillMap[s.id] = s);
+    ev.forEach(e => evoMap[e.id] = e);
+    td.forEach(t => typeMap[t.id] = t);
+    (d.stones || []).forEach(i => {
+      const acq = (i.acquire_struct || []).map(a => a.acquire_way_text).filter(Boolean);
+      if (acq.length && i.name && !stoneAcquireMap[i.name]) stoneAcquireMap[i.name] = acq;
+    });
+
+    // Build branch labels for same-named pets from different evo chains
+    const finalsByName = {};
+    ev.forEach(e => {
+      const maxStage = Math.max(...e.evolution_chain.map(s => s.stage));
+      const m = e.name.match(/[（(](.+?)[）)]/);
+      const branch = m ? m[1] : '';
+      e.evolution_chain.filter(s => s.stage === maxStage).forEach(s => {
+        if (!finalsByName[s.pet_name]) finalsByName[s.pet_name] = [];
+        finalsByName[s.pet_name].push({petbase_id: s.petbase_id, branch, evo_id: e.id});
+      });
+    });
+    for (const [name, entries] of Object.entries(finalsByName)) {
+      const uniqueBranches = new Set(entries.map(e => e.branch).filter(Boolean));
+      if (uniqueBranches.size > 1) {
+        entries.forEach(e => {
+          if (e.branch) {
+            petBranchLabel[e.petbase_id + '_' + e.evo_id] = e.branch;
+            if (!petBranchLabel[e.petbase_id]) petBranchLabel[e.petbase_id] = e.branch;
+          }
+        });
+      }
+    }
+
+    // Build boss origin map: boss_id -> source pet
+    window._bossOriginMap = {};
+    pb.forEach(p => {
+      if (p.id >= 6000) return;
+      const bids = [];
+      if (p.bosspetbase_id) bids.push(p.bosspetbase_id);
+      (p.bosspetbase_id_arry || []).forEach(b => { if (b && !bids.includes(b)) bids.push(b); });
+      bids.forEach(bid => {
+        if (bid >= 5000 && bid < 6000 && !window._bossOriginMap[bid]) {
+          window._bossOriginMap[bid] = p;
+        }
+      });
+    });
+
+    document.getElementById('loadingArea').style.display = 'none';
+    document.getElementById('searchInput').focus();
+  } catch (e) {
+    document.getElementById('loadingArea').innerHTML =
+      `<div style="color:#f44336">加载失败: ${e.message}<br><br><span style="color:#8899aa;font-size:13px">请先运行 <code style="color:#4fc3f7">python3 build_data.py</code> 生成 data.json<br>然后用 <code style="color:#4fc3f7">python3 -m http.server 8080</code> 启动服务<br>访问 <code style="color:#4fc3f7">http://localhost:8080/lite/</code></span></div>`;
+  }
+}
+
+function petDisplayName(pet, evoId) {
+  let name = pet.name;
+  if (pet.id >= 5000 && pet.id < 6000) name = '【首领】' + name;
+  const label = evoId ? petBranchLabel[pet.id + '_' + evoId] : petBranchLabel[pet.id];
+  return label ? name + ' - ' + label : name;
+}
+
+function getTypeName(id) {
+  const t = typeMap[id];
+  return t ? t.short_name : '?';
+}
+function getTypeColor(id) { return TYPE_COLORS[id] || '#757575'; }
+function typeTag(id, extra) {
+  const name = getTypeName(id);
+  const color = getTypeColor(id);
+  const style = extra || '';
+  return `<span class="tag type-link" data-tid="${id}" style="background:${color}22;color:${color};border:1px solid ${color}44;cursor:pointer;${style}">${name}</span>`;
+}
+let selectedTypes = [];
+function jumpToType(tid) {
+  selectedTypes = [tid];
+  switchTab('type');
+  setTimeout(() => renderMatchup(), 50);
+}
+function jumpToTypes(tids) {
+  selectedTypes = [...tids];
+  switchTab('type');
+  setTimeout(() => renderMatchup(), 50);
+}
+
+function searchPets(query) {
+  if (!query || !petbaseData) return [];
+  const q = query.trim();
+  const isNum = /^\d+$/.test(q);
+  if (isNum) {
+    const id = parseInt(q);
+    const exact = petbaseData.filter(p => p.id === id && p.id < 6000 && !(p.id >= 4000 && p.id < 5000));
+    if (exact.length) return exact;
+    return petbaseData
+      .filter(p => p.id < 6000 && !(p.id >= 4000 && p.id < 5000) && String(p.id).includes(q))
+      .sort((a, b) => (b.SUM_race || 0) - (a.SUM_race || 0))
+      .slice(0, 10);
+  }
+  return petbaseData
+    .filter(p => p.id < 6000 && !(p.id >= 4000 && p.id < 5000) && p.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (b.SUM_race || 0) - (a.SUM_race || 0))
+    .slice(0, 10);
+}
+
+function searchSkills(query) {
+  if (!query || !skillData) return [];
+  const q = query.trim();
+  const isNum = /^\d+$/.test(q);
+  if (isNum) {
+    const id = parseInt(q);
+    const exact = skillData.filter(s => s.id === id && s.type === 1);
+    if (exact.length) return exact;
+    return [];
+  }
+  return skillData
+    .filter(s => s.name.toLowerCase().includes(q.toLowerCase()) && s.name !== '' && s.type === 1)
+    .slice(0, 10);
+}
+
+const searchInput = document.getElementById('searchInput');
+const suggestionsEl = document.getElementById('suggestions');
+const resultArea = document.getElementById('resultArea');
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim();
+  if (!q) { suggestionsEl.style.display = 'none'; return; }
+  const petResults = searchPets(q);
+  const skillResults = searchSkills(q);
+  if (!petResults.length && !skillResults.length) { suggestionsEl.style.display = 'none'; return; }
+  let html = '';
+  if (petResults.length) {
+    html += `<div style="padding:6px 16px;font-size:11px;color:var(--text2);background:var(--hover)">精灵</div>`;
+    html += petResults.map(p => {
+      const types = (p.unit_type || []).map(t => {
+        const name = getTypeName(t);
+        const color = getTypeColor(t);
+        return `<span class="tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${name}</span>`;
+      }).join('');
+      const hasSkill = levelSkillMap[p.level_skill_conf_id] && (levelSkillMap[p.level_skill_conf_id].level || []).length > 0;
+      const dimStyle = !hasSkill ? 'opacity:0.4' : '';
+      return `<div class="item" data-type="pet" data-id="${p.id}" style="${dimStyle}">
+        <span>${petDisplayName(p)} <span style="color:var(--text2);font-size:12px">#${p.id}</span></span>
+        <span class="pet-type">${types}</span>
+      </div>`;
+    }).join('');
+  }
+  if (skillResults.length) {
+    html += `<div style="padding:6px 16px;font-size:11px;color:var(--text2);background:var(--hover)">技能</div>`;
+    html += skillResults.map(s => {
+      const sdt = s.skill_dam_type || 0;
+      const color = getTypeColor(sdt);
+      const typeName = getTypeName(sdt);
+      const dmgType = DAMAGE_TYPE_NAME[s.damage_type] || '';
+      return `<div class="item" data-type="skill" data-id="${s.id}">
+        <span>${s.name} <span style="color:var(--text2);font-size:12px">${dmgType}</span></span>
+        <span class="pet-type"><span class="tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${typeName}</span></span>
+      </div>`;
+    }).join('');
+  }
+  suggestionsEl.innerHTML = html;
+  suggestionsEl.style.display = 'block';
+});
+
+suggestionsEl.addEventListener('click', e => {
+  const item = e.target.closest('.item');
+  if (!item) return;
+  const id = parseInt(item.dataset.id);
+  if (item.dataset.type === 'skill') {
+    const skill = skillMap[id];
+    if (skill) { searchInput.value = skill.name; suggestionsEl.style.display = 'none'; showSkillInfo(skill); }
+  } else {
+    const pet = petbaseMap[id];
+    if (pet) { searchInput.value = pet.name; suggestionsEl.style.display = 'none'; showPetInfo(pet); }
+  }
+});
+
+searchInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const q = searchInput.value.trim();
+    const petResults = searchPets(q);
+    const skillResults = searchSkills(q);
+    if (petResults.length) {
+      searchInput.value = petResults[0].name;
+      suggestionsEl.style.display = 'none';
+      showPetInfo(petResults[0]);
+    } else if (skillResults.length) {
+      searchInput.value = skillResults[0].name;
+      suggestionsEl.style.display = 'none';
+      showSkillInfo(skillResults[0]);
+    }
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-box')) suggestionsEl.style.display = 'none';
+  const sl = e.target.closest('.skill-link');
+  if (sl && sl.dataset.sid) { const sk = skillMap[parseInt(sl.dataset.sid)]; if (sk) { searchInput.value = sk.name; showSkillInfo(sk); } e.stopPropagation(); }
+  const tl = e.target.closest('.type-link');
+  if (tl && tl.dataset.tid) { jumpToType(parseInt(tl.dataset.tid)); e.stopPropagation(); }
+  const el = e.target.closest('.egg-link');
+  if (el && el.dataset.gid) {
+    const gids = el.dataset.gid.split(',').map(Number);
+    selectedEggGroups = gids;
+    switchTab('egg');
+    setTimeout(() => renderEggGroup(), 50);
+    e.stopPropagation();
+  }
+});
+
+function showPetInfo(pet) {
+  resultArea.style.display = 'block';
+  const allTypes = (pet.unit_type || []);
+  const typesHtml = allTypes.map(t => typeTag(t, 'font-size:14px;padding:4px 14px')).join('');
+  const jumpAllTypesBtn = allTypes.length > 0 ? `<span class="tag" style="cursor:pointer;padding:4px 10px;font-size:12px;background:var(--hover);color:var(--accent);border:1px solid var(--border)" onclick="jumpToTypes([${allTypes.join(',')}])">查看克制 →</span>` : '';
+  const types = typesHtml + ' ' + jumpAllTypesBtn;
+
+  const stats = [
+    {label:'生命', key:'hp_max_race', color:'#4caf50'},
+    {label:'物攻', key:'phy_attack_race', color:'#f44336'},
+    {label:'魔攻', key:'spe_attack_race', color:'#2196f3'},
+    {label:'物防', key:'phy_defence_race', color:'#ff9800'},
+    {label:'魔防', key:'spe_defence_race', color:'#9c27b0'},
+    {label:'速度', key:'speed_race', color:'#ffc107'},
+  ];
+  const maxStat = Math.max(...stats.map(s => pet[s.key] || 0), 200);
+
+  const statsHtml = stats.map(s => {
+    const val = pet[s.key] || 0;
+    const pct = Math.min(val / maxStat * 100, 100);
+    return `<div class="stat-item">
+      <span class="stat-label">${s.label}</span>
+      <div class="stat-bar"><div class="stat-fill" style="width:${pct}%;background:${s.color}"></div></div>
+      <span class="stat-val" style="color:${s.color}">${val}</span>
+    </div>`;
+  }).join('');
+
+  let evoHtml = '';
+  let evoIds = pet.pet_evolution_id || [];
+  if (!evoIds.length && pet.id >= 5000 && pet.id < 6000) {
+    const origin = window._bossOriginMap && window._bossOriginMap[pet.id];
+    if (origin && origin.pet_evolution_id) evoIds = origin.pet_evolution_id;
+  }
+  if (evoIds.length) {
+    const seenChainKey = new Set();
+    const branches = [];
+    evoIds.forEach(eid => {
+      const evoChain = evoMap[eid];
+      if (!evoChain || !evoChain.evolution_chain) return;
+      const key = evoChain.evolution_chain.map(s => s.petbase_id).join(',');
+      if (seenChainKey.has(key)) return;
+      seenChainKey.add(key);
+      branches.push(evoChain);
+    });
+    if (branches.length) {
+      const branchesHtml = branches.map(evoChain => {
+        const stepsArr = evoChain.evolution_chain.map(step => {
+          const isCurrent = step.petbase_id === pet.id;
+          const lvText = step.level ? `Lv.${step.level}` : '初始';
+          return `<span class="evo-step${isCurrent ? ' current' : ''}" onclick="jumpToPet(${step.petbase_id})">
+            ${step.pet_name}<span class="evo-lv">${lvText}</span>
+          </span>`;
+        });
+        const lastStep = evoChain.evolution_chain[evoChain.evolution_chain.length - 1];
+        const lastPet = petbaseMap[lastStep.petbase_id];
+        if (lastPet) {
+          const bossIds = new Set();
+          if (lastPet.bosspetbase_id) bossIds.add(lastPet.bosspetbase_id);
+          (lastPet.bosspetbase_id_arry || []).forEach(b => { if (b) bossIds.add(b); });
+          bossIds.forEach(bid => {
+            const bp = petbaseMap[bid];
+            if (bp && bid >= 5000 && bid < 6000) {
+              const isCurrent = bid === pet.id;
+              stepsArr.push(`<span class="evo-step${isCurrent ? ' current' : ''}" style="border-color:#ff9800" onclick="jumpToPet(${bid})">
+                ${bp.name}<span class="evo-lv">首领</span>
+              </span>`);
+            }
+          });
+        }
+        const steps = stepsArr.join('<span class="evo-arrow">→</span>');
+        const branchMatch = evoChain.name.match(/[（(](.+?)[）)]/);
+        const branchLabel = branchMatch ? `<span style="color:var(--accent);font-size:12px;margin-left:8px">${branchMatch[1]}</span>` : '';
+        return `<div class="evo-steps" style="margin-bottom:6px">${steps}${branchLabel}</div>`;
+      }).join('');
+      evoHtml = `<div class="evo-chain"><h3>进化链${branches.length > 1 ? '（' + branches.length + '条分支）' : ''}</h3>${branchesHtml}</div>`;
+    }
+  }
+
+  const qualityNames = {1:'普通',2:'稀有',3:'史诗',4:'传说',5:'闪耀'};
+  const qualityColors = {1:'#9e9e9e',2:'#4caf50',3:'#9c27b0',4:'#ff9800',5:'#ffd700'};
+  const qName = qualityNames[pet.quality] || `品质${pet.quality}`;
+  const qColor = qualityColors[pet.quality] || '#9e9e9e';
+
+  let petCardHtml = `<div class="pet-card">
+    <div class="pet-header">
+      <div class="pet-name-section">
+        <h2>${petDisplayName(pet)}</h2>
+        <div class="pet-id">ID: ${pet.id} | 阶段: ${pet.stage || 1} | <span style="color:${qColor}">${qName}</span>${(pet.egg_group && pet.egg_group.length) ? ' | 蛋组: ' + pet.egg_group.map(g => `<span class="egg-link" style="color:var(--accent);cursor:pointer" data-gid="${g}">${g}</span>`).join(', ') + (pet.egg_group.length > 1 ? ` <span class="egg-link" style="color:var(--accent);cursor:pointer;font-size:11px" data-gid="${pet.egg_group.join(',')}">(查看并集)</span>` : '') : ''}</div>
+        ${buildFeatureHtml(pet)}
+        <div class="pet-tags">${types}</div>
+        ${buildPetMatchupHtml(pet)}
+      </div>
+    </div>
+    <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-top:12px">
+      <button class="tab-btn active" onclick="switchStatTab(this,'race')">种族值</button>
+      <button class="tab-btn" onclick="switchStatTab(this,'pvp')">PVP属性</button>
+    </div>
+    <div id="statTabRace" style="margin-top:10px">
+      <div class="stats-grid">${statsHtml}</div>
+      <div class="stat-total">种族值总和: ${stats.reduce((s, st) => s + (pet[st.key] || 0), 0)}</div>
+    </div>
+    <div id="statTabPvp" style="display:none;margin-top:10px">
+      <div style="display:flex;gap:16px;margin-bottom:12px;font-size:13px;color:var(--text2)">
+        <span>每行可独立勾选：满个体(10) / 性格加成(+20%)</span>
+      </div>
+      <div id="pvpStatsRows"></div>
+    </div>
+    ${evoHtml}
+    ${pet.description ? `<div class="pet-desc">${pet.description}</div>` : ''}
+  </div>`;
+
+  window._currentPetStats = stats.map(s => ({label:s.label, key:s.key, color:s.color, race: pet[s.key]||0}));
+
+  const levelSkillConf = levelSkillMap[pet.level_skill_conf_id];
+  let levelSkillsHtml = '';
+  let machineSkillsHtml = '';
+  let bloodSkillsHtml = '';
+
+  if (levelSkillConf) {
+    // Level-up skills
+    const levelSkills = (levelSkillConf.level || []).map(ls => {
+      const skill = skillMap[ls.param];
+      if (!skill) return null;
+      return { ...skill, learnLevel: ls.level_point, learnStage: ls.stage };
+    }).filter(Boolean);
+
+    if (levelSkills.length) {
+      levelSkillsHtml = `<div class="section-title">升级学习技能 <span class="count">(${levelSkills.length})</span></div>
+      <div class="skill-table-wrap"><table>
+        <tr><th>等级</th><th>阶段</th><th>技能名</th><th>属性</th><th>类型</th><th>威力</th><th>消耗</th><th>描述</th></tr>
+        ${levelSkills.map(s => skillRow(s, s.learnLevel, s.learnStage)).join('')}
+      </table></div>`;
+    }
+
+    // Machine skills
+    const machineSkills = (levelSkillConf.machine_skill_group || []).map(ms => {
+      const skill = skillMap[ms.machine_skill_id];
+      return skill || null;
+    }).filter(Boolean);
+
+    if (machineSkills.length) {
+      machineSkillsHtml = `<div class="section-title">技能石可学 <span class="count">(${machineSkills.length})</span></div>
+      <div class="skill-table-wrap"><table>
+        <tr><th>技能名</th><th>属性</th><th>类型</th><th>威力</th><th>消耗</th><th>图鉴课题</th><th>描述</th></tr>
+        ${machineSkills.map(s => stoneSkillRow(s)).join('')}
+      </table></div>`;
+    }
+
+    // Blood skills
+    const bloodKeys = Object.keys(levelSkillConf).filter(k => k.startsWith('blood_skill_') && k !== 'blood_skill_level_point');
+    const bloodLevel = levelSkillConf.blood_skill_level_point || 0;
+    const bloodEntries = [];
+    bloodKeys.forEach(key => {
+      const typeName = key.replace('blood_skill_', '');
+      const val = levelSkillConf[key];
+      const skillIds = Array.isArray(val) ? val : (val ? [val] : []);
+      skillIds.forEach(sid => {
+        if (!sid) return;
+        const skill = skillMap[sid];
+        if (!skill) return;
+        bloodEntries.push({ skill, typeName, level: bloodLevel });
+      });
+    });
+
+    if (bloodEntries.length) {
+      bloodSkillsHtml = `<div class="section-title">血统技能 <span class="count">(${bloodEntries.length})</span></div>
+      <div class="skill-table-wrap"><table>
+        <tr><th>血统</th><th>等级</th><th>技能名</th><th>属性</th><th>类型</th><th>威力</th><th>消耗</th><th>描述</th></tr>
+        ${bloodEntries.map(e => {
+          const s = e.skill;
+          const sdt = s.skill_dam_type || 0;
+          const dmgType = DAMAGE_TYPE_NAME[s.damage_type] || '--';
+          const skillType = SKILL_TYPE_NAME[s.type] || s.type;
+          const power = (s.dam_para && s.dam_para[0]) ? s.dam_para[0] : '--';
+          const cost = (s.energy_cost && s.energy_cost[0]) ? s.energy_cost[0] : '0';
+          const desc = cleanDesc(s.desc || '');
+          const bloodLabel = BLOOD_TYPE_NAME[e.typeName] || e.typeName;
+          return `<tr>
+            <td><span class="tag type-link" data-tid="${{COMMON:2,GRASS:3,FIRE:4,WATER:5,LIGHT:6,STONE:8,ICE:9,DRAGON:10,ELECTRIC:11,TOXIC:12,INSECT:13,FIGHT:14,WING:15,MOE:16,GHOST:17,DEMON:18,MECHANIC:19,PHANTOM:20}[e.typeName]||0}" style="background:${getTypeColor(sdt)}22;color:${getTypeColor(sdt)};border:1px solid ${getTypeColor(sdt)}44;cursor:pointer">${bloodLabel}</span></td>
+            <td>${e.level || '--'}</td>
+            <td class="skill-name"><span class="skill-link" data-sid="${s.id}">${s.name}</span></td>
+            <td>${typeTag(sdt)}</td>
+            <td>${skillType ? skillType : dmgType}</td>
+            <td>${power}</td><td>${cost}</td>
+            <td class="skill-desc">${desc}</td>
+          </tr>`;
+        }).join('')}
+      </table></div>`;
+    }
+  }
+
+  if (!levelSkillsHtml && !machineSkillsHtml && !bloodSkillsHtml) {
+    levelSkillsHtml = '<div class="no-data">该精灵暂无技能数据</div>';
+  }
+
+  resultArea.innerHTML = petCardHtml + levelSkillsHtml + machineSkillsHtml + bloodSkillsHtml;
+  updatePvpStats();
+}
+
+function skillRow(s, level, stage) {
+  const sdt = s.skill_dam_type || 0;
+  const dmgType = DAMAGE_TYPE_NAME[s.damage_type] || '--';
+  const skillType = SKILL_TYPE_NAME[s.type] || s.type;
+  const power = (s.dam_para && s.dam_para[0]) ? s.dam_para[0] : '--';
+  const cost = (s.energy_cost && s.energy_cost[0]) ? s.energy_cost[0] : '0';
+  const desc = cleanDesc(s.desc || '');
+
+  if (level !== undefined) {
+    return `<tr>
+      <td>${level}</td>
+      <td>${stage || 1}</td>
+      <td class="skill-name"><span class="skill-link" data-sid="${s.id}">${s.name}</span></td>
+      <td>${typeTag(sdt)}</td>
+      <td>${skillType ? skillType : dmgType}</td>
+      <td>${power}</td><td>${cost}</td>
+      <td class="skill-desc">${desc}</td>
+    </tr>`;
+  }
+  return `<tr>
+    <td class="skill-name"><span class="skill-link" data-sid="${s.id}">${s.name}</span></td>
+    <td>${typeTag(sdt)}</td>
+    <td>${skillType ? skillType : dmgType}</td>
+    <td>${power}</td><td>${cost}</td>
+    <td class="skill-desc">${desc}</td>
+  </tr>`;
+}
+
+function stoneSkillRow(s) {
+  const sdt = s.skill_dam_type || 0;
+  const dmgType = DAMAGE_TYPE_NAME[s.damage_type] || '--';
+  const skillType = SKILL_TYPE_NAME[s.type] || s.type;
+  const power = (s.dam_para && s.dam_para[0]) ? s.dam_para[0] : '--';
+  const cost = (s.energy_cost && s.energy_cost[0]) ? s.energy_cost[0] : '0';
+  const desc = cleanDesc(s.desc || '');
+  const acq = stoneAcquireMap[s.name];
+  const acqHtml = acq
+    ? acq.filter(a => a !== '炼金造物获得').map(a => {
+        const m = a.match(/完成(.+?)的图鉴课题获得/);
+        return `<div style="white-space:nowrap">${m ? m[1] : a}</div>`;
+      }).join('') || '<span style="color:var(--text2)">--</span>'
+    : '<span style="color:var(--text2)">--</span>';
+  return `<tr>
+    <td class="skill-name"><span class="skill-link" data-sid="${s.id}">${s.name}</span></td>
+    <td>${typeTag(sdt)}</td>
+    <td>${skillType ? skillType : dmgType}</td>
+    <td>${power}</td><td>${cost}</td>
+    <td style="font-size:12px;color:var(--text2)">${acqHtml}</td>
+    <td class="skill-desc">${desc}</td>
+  </tr>`;
+}
+
+function cleanDesc(desc) {
+  return desc.replace(/<desc_id=\d+>/g, '').replace(/<\/?>/g, '').replace(/<\/?[a-z]+[^>]*>/gi, '');
+}
+
+function jumpToPet(petbaseId) {
+  const pet = petbaseMap[petbaseId];
+  if (pet) {
+    searchInput.value = pet.name;
+    showPetInfo(pet);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+}
+
+function switchStatTab(btn, tab) {
+  const card = btn.closest('.pet-card');
+  card.querySelectorAll('[id^="statTab"]').forEach(el => el.style.display = 'none');
+  card.querySelector('#statTab' + tab.charAt(0).toUpperCase() + tab.slice(1)).style.display = '';
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function updatePvpStats() {
+  const stats = window._currentPetStats;
+  if (!stats) return;
+  const container = document.getElementById('pvpStatsRows');
+  if (!container) return;
+
+  if (!container.children.length) {
+    container.innerHTML = stats.map((s, i) => {
+      return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px" data-idx="${i}">
+        <span class="stat-label">${s.label}</span>
+        <label style="cursor:pointer;display:flex;align-items:center;gap:2px;font-size:11px;color:var(--text2);min-width:70px">
+          <input type="checkbox" class="pvp-iv" data-idx="${i}" onchange="recalcPvpRow(${i})" checked> 满个体
+        </label>
+        <label style="cursor:pointer;display:flex;align-items:center;gap:2px;font-size:11px;color:var(--text2);min-width:70px">
+          <input type="checkbox" class="pvp-nature" data-idx="${i}" onchange="recalcPvpRow(${i})"> +20%
+        </label>
+        <div class="stat-bar" style="flex:1"><div class="stat-fill pvp-bar-${i}" style="background:${s.color}"></div></div>
+        <span class="stat-val pvp-val-${i}" style="color:${s.color};min-width:36px"></span>
+      </div>`;
+    }).join('');
+  }
+
+  stats.forEach((s, i) => recalcPvpRow(i));
+}
+
+function recalcPvpRow(i) {
+  const stats = window._currentPetStats;
+  if (!stats) return;
+  const s = stats[i];
+  const ivEl = document.querySelector(`.pvp-iv[data-idx="${i}"]`);
+  const natEl = document.querySelector(`.pvp-nature[data-idx="${i}"]`);
+  const iv = ivEl?.checked ? 10 : 0;
+  const nature = natEl?.checked ? 0.20 : 0;
+  const pvp = s.key === 'hp_max_race'
+    ? Math.round((1.7 * s.race + iv * 6 * 0.85 + 70) * (1 + nature)) + 100
+    : Math.round((1.1 * s.race + iv * 6 * 0.55 + 10) * (1 + nature)) + 50;
+  const maxPvp = s.key === 'hp_max_race' ? 600 : 450;
+  const pct = Math.min(pvp / maxPvp * 100, 100);
+  const bar = document.querySelector(`.pvp-bar-${i}`);
+  const val = document.querySelector(`.pvp-val-${i}`);
+  if (bar) bar.style.width = pct + '%';
+  if (val) val.textContent = pvp;
+
+}
+
+function buildBossOriginHtml(pet) {
+  if (pet.id < 5000 || pet.id >= 6000) return '';
+  const origin = window._bossOriginMap && window._bossOriginMap[pet.id];
+  if (!origin) return '';
+  return `<div style="font-size:13px;color:var(--text2);margin-top:6px">进化来源: <span class="skill-link" style="cursor:pointer;color:var(--accent)" onclick="goToPet(${origin.id})">${origin.name}</span></div>`;
+}
+
+function buildFeatureHtml(pet) {
+  const feature = skillMap[pet.pet_feature];
+  if (!feature) return '';
+  return `<div style="font-size:13px;color:var(--text2);margin-top:6px">特性: <b style="color:var(--accent)">${feature.name}</b> <span style="font-size:12px">${cleanDesc(feature.desc || '')}</span></div>`;
+}
+
+function calcDualTypeMatchup(unitTypes) {
+  const validOthers = typeDict.filter(t => ![1,7,21,90].includes(t.id) && !t.type_name.includes('废弃'));
+  const result = {};
+  validOthers.forEach(attacker => {
+    let total = 0;
+    unitTypes.forEach(defType => {
+      const { advantages, disadvantages } = getRestraints(attacker.id);
+      if (advantages.some(a => a.id === defType)) total += 1;
+      if (disadvantages.some(d => d.id === defType)) total -= 1;
+    });
+    if (total !== 0) result[attacker.id] = total;
+  });
+  return result;
+}
+
+function buildPetMatchupHtml(pet) {
+  const unitTypes = pet.unit_type || [];
+  if (!unitTypes.length) return '';
+  const matchup = calcDualTypeMatchup(unitTypes);
+  const isDual = unitTypes.length >= 2;
+
+  const superWeak = [], weak = [], resist = [], superResist = [];
+  for (const [id, val] of Object.entries(matchup)) {
+    const tid = parseInt(id);
+    if (val >= 2) superWeak.push(tid);
+    else if (val === 1) weak.push(tid);
+    else if (val === -1) resist.push(tid);
+    else if (val <= -2) superResist.push(tid);
+  }
+
+  const makeTag = (tid) => typeTag(tid);
+
+  const hasAny = superWeak.length || weak.length || resist.length || superResist.length;
+  if (!hasAny) return '';
+
+  let rows = '';
+  if (superWeak.length) rows += `<div style="margin-bottom:8px"><span style="color:#ff1744;font-weight:700;margin-right:8px">双倍被克制:</span>${superWeak.map(t => makeTag(t)).join(' ')}</div>`;
+  if (weak.length) rows += `<div style="margin-bottom:8px"><span style="color:#ef5350;margin-right:8px">被克制:</span>${weak.map(t => makeTag(t)).join(' ')}</div>`;
+  if (resist.length) rows += `<div style="margin-bottom:8px"><span style="color:#66bb6a;margin-right:8px">被抵抗:</span>${resist.map(t => makeTag(t)).join(' ')}</div>`;
+  if (superResist.length) rows += `<div style="margin-bottom:8px"><span style="color:#00c853;font-weight:700;margin-right:8px">双倍抵抗:</span>${superResist.map(t => makeTag(t)).join(' ')}</div>`;
+
+  return `<div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+    <h3 style="font-size:14px;color:var(--text2);margin-bottom:10px">属性克制${isDual ? '（双属性综合）' : ''}</h3>
+    ${rows}
+  </div>`;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+  const tabMap = {pet:'tabPet', type:'tabType', egg:'tabEgg'};
+  document.getElementById(tabMap[tab]).classList.add('active');
+  if (tab === 'type' && typeDict) buildTypeChart();
+  if (tab === 'egg' && petbaseData) buildEggGroups();
+}
+
+let typeChartBuilt = false;
+function buildTypeChart() {
+  if (typeChartBuilt) return;
+  typeChartBuilt = true;
+
+  const validTypes = typeDict.filter(t => t.type_name && !t.type_name.includes('废弃') && t.id !== 1 && t.id !== 7 && t.id !== 21 && t.id !== 90);
+  const grid = document.getElementById('typeGrid');
+  grid.innerHTML = validTypes.map(t => {
+    const color = getTypeColor(t.id);
+    return `<div class="type-btn" style="background:${color}33;color:${color}" data-tid="${t.id}" onclick="showMatchup(${t.id})">${t.type_name}</div>`;
+  }).join('');
+
+  buildFullChart(validTypes);
+}
+
+function getRestraints(typeId) {
+  const t = typeDict.find(x => x.id === typeId);
+  if (!t) return { advantages: [], disadvantages: [] };
+  const advantages = [], disadvantages = [];
+  for (const [k, v] of Object.entries(t)) {
+    if (!k.startsWith('type_restraint')) continue;
+    const targetId = parseInt(k.replace('type_restraint', ''));
+    const target = typeDict.find(x => x.id === targetId);
+    if (!target || target.type_name.includes('废弃')) continue;
+    if (v === 1) advantages.push(target);
+    else if (v === -1) disadvantages.push(target);
+  }
+  return { advantages, disadvantages };
+}
+
+function showMatchup(typeId) {
+  const idx = selectedTypes.indexOf(typeId);
+  if (idx >= 0) {
+    selectedTypes.splice(idx, 1);
+  } else if (selectedTypes.length >= 2) {
+    selectedTypes = [typeId];
+  } else {
+    selectedTypes.push(typeId);
+  }
+  renderMatchup();
+}
+
+function renderMatchup() {
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.toggle('selected', selectedTypes.includes(parseInt(b.dataset.tid))));
+
+  if (!selectedTypes.length) {
+    document.getElementById('matchupResult').innerHTML = '';
+    return;
+  }
+
+  const names = selectedTypes.map(id => typeDict.find(x => x.id === id)).filter(Boolean);
+  const titleText = names.map(t => t.type_name).join(' + ');
+  const titleColor = names.length === 1 ? getTypeColor(names[0].id) : 'var(--accent)';
+
+  const matchup = calcDualTypeMatchup(selectedTypes);
+  const superWeak = [], weak = [], resist = [], superResist = [];
+  for (const [id, val] of Object.entries(matchup)) {
+    const tid = parseInt(id);
+    if (val >= 2) superWeak.push(tid);
+    else if (val === 1) weak.push(tid);
+    else if (val === -1) resist.push(tid);
+    else if (val <= -2) superResist.push(tid);
+  }
+
+  const makeTag = (t) => {
+    const c = getTypeColor(t.id);
+    return `<span class="matchup-tag type-link" data-tid="${t.id}" style="background:${c}33;color:${c};cursor:pointer">${t.type_name}</span>`;
+  };
+
+  let sections = '';
+  if (superWeak.length) sections += `<div class="matchup-section"><h3 style="color:#ff1744">双倍被克制</h3><div class="matchup-tags">${superWeak.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+  if (weak.length) sections += `<div class="matchup-section"><h3 style="color:#ef5350">被克制</h3><div class="matchup-tags">${weak.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+  if (resist.length) sections += `<div class="matchup-section"><h3 style="color:#66bb6a">被抵抗</h3><div class="matchup-tags">${resist.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+  if (superResist.length) sections += `<div class="matchup-section"><h3 style="color:#00c853">双倍抵抗</h3><div class="matchup-tags">${superResist.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+
+  if (!sections) sections = '<div class="no-data">无克制关系</div>';
+
+  // Attack matchup
+  const allAdv = new Set(), allDis = new Set();
+  selectedTypes.forEach(tid => {
+    const { advantages, disadvantages } = getRestraints(tid);
+    advantages.forEach(a => allAdv.add(a.id));
+    disadvantages.forEach(d => allDis.add(d.id));
+  });
+  const atkAdv = [...allAdv].filter(id => !allDis.has(id));
+  const atkDis = [...allDis].filter(id => !allAdv.has(id));
+  let atkSections = '';
+  if (atkAdv.length) atkSections += `<div class="matchup-section"><h3 style="color:#66bb6a">克制（伤害增加）</h3><div class="matchup-tags">${atkAdv.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+  if (atkDis.length) atkSections += `<div class="matchup-section"><h3 style="color:#ef5350">被抵抗（伤害减少）</h3><div class="matchup-tags">${atkDis.map(id => makeTag(typeDict.find(x=>x.id===id))).join('')}</div></div>`;
+  if (!atkSections) atkSections = '<div class="no-data">无克制关系</div>';
+
+  document.getElementById('matchupResult').innerHTML = `
+    <div class="matchup-panel">
+      <h2 style="color:${titleColor}">${titleText} 防御克制${selectedTypes.length > 1 ? '（多属性综合）' : ''}</h2>
+      <div style="color:var(--text2);font-size:12px;margin-bottom:16px">被攻击时的属性效果</div>
+      ${sections}
+    </div>
+    <div class="matchup-panel" style="margin-top:16px">
+      <h2 style="color:${titleColor}">${titleText} 进攻克制</h2>
+      <div style="color:var(--text2);font-size:12px;margin-bottom:16px">使用该属性技能攻击时的效果</div>
+      ${atkSections}
+    </div>`;
+}
+
+function buildFullChart(validTypes) {
+  const thead = '<tr><th style="position:sticky;left:0;z-index:2;background:var(--hover)">攻 \\ 防</th>' +
+    validTypes.map(t => `<th style="color:${getTypeColor(t.id)}">${t.short_name}</th>`).join('') + '</tr>';
+  const rows = validTypes.map(attacker => {
+    const { advantages, disadvantages } = getRestraints(attacker.id);
+    const advIds = new Set(advantages.map(a => a.id));
+    const disIds = new Set(disadvantages.map(d => d.id));
+    const cells = validTypes.map(defender => {
+      if (advIds.has(defender.id)) return '<td class="adv">+</td>';
+      if (disIds.has(defender.id)) return '<td class="dis">-</td>';
+      return '<td class="neu"></td>';
+    }).join('');
+    return `<tr><td class="row-header" style="color:${getTypeColor(attacker.id)}">${attacker.short_name}</td>${cells}</tr>`;
+  }).join('');
+  document.getElementById('fullChart').innerHTML = thead + rows;
+}
+
+let eggGroupsBuilt = false;
+let selectedEggGroups = [];
+function buildEggGroups() {
+  if (eggGroupsBuilt) return;
+  eggGroupsBuilt = true;
+
+  const groups = {};
+  petbaseData.forEach(p => {
+    if (!(p.id < 6000 && !(p.id >= 4000 && p.id < 5000))) return;
+    (p.egg_group || []).forEach(g => {
+      if (!groups[g]) groups[g] = [];
+      groups[g].push(p);
+    });
+  });
+
+  const grid = document.getElementById('eggGroupGrid');
+  grid.innerHTML = Object.keys(groups).sort((a,b) => a - b).map(gid => {
+    return `<div class="egg-group-btn" data-gid="${gid}" onclick="toggleEggGroup(${gid})">
+      蛋组 ${gid}<span class="egg-count">${groups[gid].length} 只精灵</span>
+    </div>`;
+  }).join('');
+
+  window._eggGroups = groups;
+}
+
+function toggleEggGroup(gid) {
+  const idx = selectedEggGroups.indexOf(gid);
+  if (idx >= 0) {
+    selectedEggGroups.splice(idx, 1);
+  } else if (selectedEggGroups.length >= 2) {
+    selectedEggGroups = [gid];
+  } else {
+    selectedEggGroups.push(gid);
+  }
+  renderEggGroup();
+}
+
+function renderEggGroup() {
+  document.querySelectorAll('.egg-group-btn').forEach(b => b.classList.toggle('selected', selectedEggGroups.includes(parseInt(b.dataset.gid))));
+
+  if (!selectedEggGroups.length) {
+    document.getElementById('eggGroupResult').innerHTML = '';
+    return;
+  }
+
+  const unionIds = new Set();
+  selectedEggGroups.forEach(gid => (window._eggGroups[gid] || []).forEach(p => unionIds.add(p.id)));
+  const pets = [...unionIds].map(id => petbaseMap[id]).filter(Boolean);
+
+  const seenFinal = new Set();
+  const finalPets = [];
+  pets.forEach(p => {
+    (p.pet_evolution_id || []).forEach(eid => {
+      const chain = evoMap[eid];
+      if (!chain) return;
+      const maxStage = Math.max(...chain.evolution_chain.map(s => s.stage));
+      chain.evolution_chain.filter(s => s.stage === maxStage).forEach(f => {
+        const fp = petbaseMap[f.petbase_id];
+        if (!fp || fp.id >= 9000) return;
+        const key = fp.id + '_' + eid;
+        if (seenFinal.has(key)) return;
+        seenFinal.add(key);
+        finalPets.push({ pet: fp, chain });
+      });
+    });
+  });
+
+  const unique = [];
+  const seenPetEvo = new Set();
+  finalPets.forEach(item => {
+    const evoKey = item.chain.evolution_chain.map(s => s.petbase_id).join(',');
+    const key = item.pet.id + '|' + evoKey;
+    if (!seenPetEvo.has(key)) {
+      seenPetEvo.add(key);
+      unique.push(item);
+    }
+  });
+
+  const raceSum = p => ['hp_max_race','phy_attack_race','spe_attack_race','phy_defence_race','spe_defence_race','speed_race'].reduce((s, k) => s + (p[k] || 0), 0);
+  unique.sort((a, b) => raceSum(b.pet) - raceSum(a.pet));
+
+  const cards = unique.map(({pet, chain}) => {
+    const types = (pet.unit_type || []).map(t => typeTag(t)).join(' ');
+    const race = raceSum(pet);
+    const evoText = chain.evolution_chain.map(s => {
+      const lvPart = s.level ? `(Lv.${s.level})` : '';
+      return s.pet_name + lvPart;
+    }).join(' → ');
+    const branchMatch = chain.name.match(/[（(](.+?)[）)]/);
+    const branchNote = branchMatch ? ` <span style="color:var(--accent)">${branchMatch[1]}</span>` : '';
+    const eggGroups = (pet.egg_group || []).map(g => `蛋组${g}`).join(', ');
+    const displayName = petDisplayName(pet, chain.id);
+    return `<div class="egg-pet-card" onclick="goToPet(${pet.id})">
+      <div class="epn">${displayName}</div>
+      <div class="epi">#${pet.id} | 种族值 ${race} | ${eggGroups}</div>
+      <div>${types}</div>
+      <div class="evo-mini">${evoText}${branchNote}</div>
+    </div>`;
+  }).join('');
+
+  const titleParts = selectedEggGroups.map(g => `蛋组${g}`).join(' + ');
+  const subtitle = `<div style="color:var(--text2);font-size:12px;margin-bottom:16px">点击按钮可多选查看并集（最多2个）</div>`;
+
+  document.getElementById('eggGroupResult').innerHTML = `
+    <div class="section-title">${titleParts} - 最终进化形态 <span class="count">(${unique.length})</span></div>
+    ${subtitle}
+    <div class="egg-pet-grid">${cards || '<div class="no-data">所选蛋组没有精灵</div>'}</div>`;
+}
+
+function goToPet(pid) {
+  const pet = petbaseMap[pid];
+  if (!pet) return;
+  switchTab('pet');
+  searchInput.value = pet.name;
+  setTimeout(() => showPetInfo(pet), 50);
+}
+
+let skillToPets = {};
+function buildSkillToPets() {
+  if (Object.keys(skillToPets).length) return;
+  levelSkillData.forEach(l => {
+    const pid = l.id;
+    (l.level || []).forEach(s => {
+      if (!skillToPets[s.param]) skillToPets[s.param] = {level:[],machine:[],blood:[]};
+      skillToPets[s.param].level.push({pid, lv: s.level_point, stage: s.stage});
+    });
+    (l.machine_skill_group || []).forEach(m => {
+      if (!skillToPets[m.machine_skill_id]) skillToPets[m.machine_skill_id] = {level:[],machine:[],blood:[]};
+      skillToPets[m.machine_skill_id].machine.push(pid);
+    });
+    Object.keys(l).forEach(k => {
+      if (!k.startsWith('blood_skill_') || k === 'blood_skill_level_point') return;
+      const val = l[k];
+      const sids = Array.isArray(val) ? val : (val ? [val] : []);
+      sids.forEach(sid => {
+        if (!sid) return;
+        if (!skillToPets[sid]) skillToPets[sid] = {level:[],machine:[],blood:[]};
+        skillToPets[sid].blood.push(pid);
+      });
+    });
+  });
+}
+
+function showSkillInfo(skill) {
+  buildSkillToPets();
+  resultArea.style.display = 'block';
+  const sdt = skill.skill_dam_type || 0;
+  const dmgType = DAMAGE_TYPE_NAME[skill.damage_type] || '--';
+  const power = (skill.dam_para && skill.dam_para[0]) ? skill.dam_para[0] : '--';
+  const cost = (skill.energy_cost && skill.energy_cost[0]) ? skill.energy_cost[0] : '0';
+  const desc = cleanDesc(skill.desc || '');
+  const acq = stoneAcquireMap[skill.name];
+  const acqText = acq ? acq.filter(a => a !== '炼金造物获得').map(a => {
+    const m = a.match(/完成(.+?)的图鉴课题获得/);
+    return m ? m[1] : a;
+  }).join(', ') : '';
+
+  let cardHtml = `<div class="pet-card">
+    <div class="pet-name-section">
+      <h2>${skill.name}</h2>
+      <div class="pet-id">ID: ${skill.id} | ${dmgType} | 威力: ${power} | 消耗: ${cost}</div>
+      <div class="pet-tags" style="margin-top:8px">${typeTag(sdt, 'font-size:14px;padding:4px 14px')}</div>
+      ${desc ? `<div style="color:var(--text2);font-size:14px;margin-top:12px;line-height:1.6">${desc}</div>` : ''}
+      ${acqText ? `<div style="color:var(--text2);font-size:13px;margin-top:8px">技能石获取: <span style="color:var(--accent)">${acqText}</span></div>` : ''}
+    </div>
+  </div>`;
+
+  const info = skillToPets[skill.id] || {level:[], machine:[], blood:[]};
+
+  function getFinalPetsFromPids(pids) {
+    const seenFinal = new Set();
+    const results = [];
+    pids.forEach(pid => {
+      const p = petbaseMap[pid];
+      if (!p || p.id >= 9000) return;
+      (p.pet_evolution_id || []).forEach(eid => {
+        const chain = evoMap[eid];
+        if (!chain) return;
+        const maxStage = Math.max(...chain.evolution_chain.map(s => s.stage));
+        chain.evolution_chain.filter(s => s.stage === maxStage).forEach(f => {
+          const fp = petbaseMap[f.petbase_id];
+          if (!fp || fp.id >= 9000) return;
+          const key = fp.id + '|' + chain.evolution_chain.map(s => s.petbase_id).join(',');
+          if (seenFinal.has(key)) return;
+          seenFinal.add(key);
+          results.push({pet: fp, evoId: eid});
+        });
+      });
+    });
+    const raceSum = p => ['hp_max_race','phy_attack_race','spe_attack_race','phy_defence_race','spe_defence_race','speed_race'].reduce((s, k) => s + (p[k] || 0), 0);
+    results.sort((a, b) => raceSum(b.pet) - raceSum(a.pet));
+    return results;
+  }
+
+  function petRow({pet: p, evoId}) {
+    const types = (p.unit_type || []).map(t => typeTag(t)).join(' ');
+    const race = ['hp_max_race','phy_attack_race','spe_attack_race','phy_defence_race','spe_defence_race','speed_race'].reduce((s, k) => s + (p[k] || 0), 0);
+    const name = petDisplayName(p, evoId);
+    return `<tr style="cursor:pointer" onclick="goToPet(${p.id})">
+      <td class="skill-name">${name}</td>
+      <td>${types}</td>
+      <td>${race}</td>
+    </tr>`;
+  }
+
+  let levelHtml = '';
+  if (info.level.length) {
+    const levelPids = info.level.map(x => x.pid);
+    const finals = getFinalPetsFromPids(levelPids);
+    levelHtml = `<div class="section-title">升级学习该技能的精灵 <span class="count">(${finals.length})</span></div>
+    <div class="skill-table-wrap"><table>
+      <tr><th>精灵（最终进化）</th><th>属性</th><th>种族值</th></tr>
+      ${finals.map(petRow).join('')}
+    </table></div>`;
+  }
+
+  let machineHtml = '';
+  if (info.machine.length) {
+    const finals = getFinalPetsFromPids(info.machine);
+    machineHtml = `<div class="section-title">技能石可学该技能的精灵 <span class="count">(${finals.length})</span></div>
+    <div class="skill-table-wrap"><table>
+      <tr><th>精灵（最终进化）</th><th>属性</th><th>种族值</th></tr>
+      ${finals.map(petRow).join('')}
+    </table></div>`;
+  }
+
+  let bloodHtml = '';
+  if (info.blood.length) {
+    const finals = getFinalPetsFromPids(info.blood);
+    bloodHtml = `<div class="section-title">血统可学该技能的精灵 <span class="count">(${finals.length})</span></div>
+    <div class="skill-table-wrap"><table>
+      <tr><th>精灵（最终进化）</th><th>属性</th><th>种族值</th></tr>
+      ${finals.map(petRow).join('')}
+    </table></div>`;
+  }
+
+  if (!levelHtml && !machineHtml && !bloodHtml) {
+    levelHtml = '<div class="no-data">没有精灵可以学习该技能</div>';
+  }
+
+  resultArea.innerHTML = cardHtml + levelHtml + machineHtml + bloodHtml;
+}
+
+loadData();
+</script>
+</body>
+</html>
